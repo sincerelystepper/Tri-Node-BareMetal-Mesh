@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mesh Network Status</title>
+    <style>
+        body { font-family: monospace; background: #0a0a0a; color: #0f0; padding: 20px; }
+        .metric { border: 1px solid #0f0; padding: 10px; margin: 10px 0; }
+        .metric h3 { margin: 0 0 10px 0; color: #0ff; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #0f0; padding: 8px; text-align: left; }
+        th { background: #1a1a1a; }
+        .rssi-good { color: #0f0; }
+        .rssi-warn { color: #ff0; }
+        .rssi-bad { color: #f00; }
+    </style>
+</head>
+<body>
+    <h1>⚡ Tri-Node Mesh Status</h1>
+    
+    <div class="metric">
+        <h3>Uplink (Phone Hotspot)</h3>
+        <p>RSSI: <span id="uplink-rssi" class="rssi-good">-- dBm</span></p>
+        <p>IP: <span id="uplink-ip">--</span></p>
+    </div>
+    
+    <div class="metric">
+        <h3>Access Point</h3>
+        <p>Active Stations: <span id="sta-count">0</span></p>
+        <p>Total Data Transferred: <span id="total-mb">0.00</span> MB</p>
+    </div>
+    
+    <div class="metric">
+        <h3>Connected Clients</h3>
+        <table id="client-table">
+            <thead>
+                <tr><th>MAC Address</th><th>TX (MB)</th><th>Last Seen</th></tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+    
+    <script>
+        function updateStatus() {
+            fetch('/api/status')
+                .then(r => r.json())
+                .then(data => {
+                    // Update uplink RSSI with color coding
+                    const rssi = data.uplink_rssi;
+                    const rssiSpan = document.getElementById('uplink-rssi');
+                    rssiSpan.textContent = rssi + ' dBm';
+                    rssiSpan.className = rssi > -60 ? 'rssi-good' : rssi > -75 ? 'rssi-warn' : 'rssi-bad';
+                    
+                    document.getElementById('sta-count').textContent = data.sta_count;
+                    
+                    // Calculate total MB
+                    let totalMB = 0;
+                    const tbody = document.querySelector('#client-table tbody');
+                    tbody.innerHTML = '';
+                    
+                    data.clients.forEach(c => {
+                        totalMB += c.mb_tx;
+                        const row = tbody.insertRow();
+                        row.insertCell(0).textContent = c.mac;
+                        row.insertCell(1).textContent = c.mb_tx.toFixed(2);
+                        row.insertCell(2).textContent = 'Active';
+                    });
+                    
+                    document.getElementById('total-mb').textContent = totalMB.toFixed(2);
+                });
+        }
+        
+        updateStatus();
+        setInterval(updateStatus, 5000); // Refresh every 5s
+    </script>
+</body>
+</html>
